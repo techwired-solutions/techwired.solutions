@@ -7,6 +7,8 @@ import { Nav } from "./Nav";
 import { Rail } from "./Rail";
 import { Chapters } from "./Chapters";
 import { Community } from "./Community";
+import { ProductCatalog } from "./ProductCatalog";
+import { Assistant } from "../Assistant";
 import { Contact } from "./Contact";
 
 const SCROLL_VH = 1900; // scroll distance the film is scrubbed across
@@ -111,10 +113,12 @@ export function Journey() {
       {!still && <Rail />}
       {!still && <Chapters />}
 
-      <div ref={spacerRef} style={{ height: `${SCROLL_VH}svh` }} aria-hidden="true" />
+      <div id="journey-spacer" ref={spacerRef} style={{ height: `${SCROLL_VH}svh` }} aria-hidden="true" />
 
+      <ProductCatalog />
       <Community />
       <Contact />
+      <Assistant />
     </>
   );
 }

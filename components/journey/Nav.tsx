@@ -1,12 +1,22 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 /* The wordmark starts screen-filling and centred, then — driven by `--k`
    (0 → 1 over the first sliver of scroll) — shrinks and docks to the top-left
    as the fixed logo. */
 
 export function Nav() {
+  const [heroVisible, setHeroVisible] = useState(true);
+  useEffect(() => {
+    const update = () => setHeroVisible(window.scrollY < window.innerHeight * 0.6);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   return (
     <header className="pointer-events-none fixed inset-0 z-30">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[76px] border-b border-white/10 bg-void/95 backdrop-blur-lg transition-opacity" style={{ opacity: heroVisible ? 0 : 1 }} />
       {/* docking wordmark */}
       <a
         href="#top"
@@ -25,7 +35,9 @@ export function Nav() {
 
       {/* "Solutions" + strapline — only at the very top */}
       <div
-        className="absolute left-1/2 -translate-x-1/2 text-center"
+        className="hero-intro absolute left-1/2 w-[min(90vw,660px)] -translate-x-1/2 text-center"
+        inert={!heroVisible}
+        aria-hidden={!heroVisible}
         style={{
           top: "calc(38vh + 9vw)",
           opacity: "calc(1 - clamp(0, var(--s,0) * 33, 1))",
@@ -34,17 +46,23 @@ export function Nav() {
         <p className="u-poster text-[clamp(1.5rem,6.5vw,4rem)] leading-none text-ink/75">
           Solutions
         </p>
-        <p className="mt-5 u-mono text-[10px] tracking-[0.34em] text-teal">
-          scroll to begin ↓
+        <h1 className="mt-5 text-base font-medium text-ink sm:text-xl">
+          Software for everyday life. Built and run in Nepal.
+        </h1>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <a href="#contact" className="btn btn-primary">Start a project ↗</a>
+          <a href="#products" className="btn btn-ghost">Explore our products ↓</a>
+        </div>
+        <p className="mt-5 u-mono text-[9px] tracking-[0.25em] text-muted">
+          Or scroll to take the journey ↓
         </p>
       </div>
 
       <div
         className="pointer-events-auto absolute right-4 top-4 flex items-center gap-2 sm:right-8"
-        style={{ opacity: "var(--k,0)" }}
       >
-        <a href="#contact" className="btn btn-ghost hidden sm:inline-flex">
-          Skip to contact
+        <a href="#products" className="btn btn-ghost hidden sm:inline-flex">
+          Our products
         </a>
         <a href="#contact" className="btn btn-primary">
           Start a project

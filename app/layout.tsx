@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     template: "%s · Techwired Solutions",
   },
   description:
-    "Techwired Solutions is a technology company that builds and runs its own products — Linkypot, Krisearch, Gharbari — and ships for a few clients each year.",
+    "Techwired Solutions builds and runs Linkypot, Krisearch, Gharbari, Gym Engine, Dashain Cards and Staywired, alongside selected client projects in Nepal.",
   keywords: [
     "Techwired Solutions",
     "technology company",
@@ -40,6 +40,9 @@ export const metadata: Metadata = {
     "Linkypot",
     "Krisearch",
     "Gharbari",
+    "Gym Engine",
+    "Dashain Cards",
+    "Staywired",
   ],
   authors: [{ name: "Techwired Solutions" }],
   creator: "Techwired Solutions",

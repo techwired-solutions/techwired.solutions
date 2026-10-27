@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import {
   beats,
   pillars,
@@ -30,10 +31,26 @@ const lineRise = ([a, b]: number[], i: number, n: number) => {
 };
 
 export function BeatLayer() {
+  const [active, setActive] = useState(-1);
+  useEffect(() => {
+    const update = () => {
+      const spacer = document.getElementById("journey-spacer");
+      if (!spacer) return;
+      const travel = spacer.offsetHeight - window.innerHeight;
+      const progress = window.scrollY / Math.max(1, travel);
+      setActive(beats.findIndex(b => progress >= b.range[0] && progress < b.range[3]));
+    };
+    const frame = requestAnimationFrame(update);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
+  }, []);
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
       {beats.map((beat, i) => (
-        <BeatView key={i} beat={beat} />
+        <div key={i} className="absolute inset-0" inert={active !== i} aria-hidden={active !== i}>
+          <BeatView beat={beat} />
+        </div>
       ))}
     </div>
   );
@@ -80,9 +97,9 @@ function BeatView({ beat }: { beat: Beat }) {
             <span className="text-teal">runs its own software</span>.
           </p>
           <p className="max-w-[52ch] text-[14px] leading-[1.65] text-muted">
-            Linkypot, Krisearch and Gharbari are ours — built from problems we
-            felt, and kept running long after launch. A few client projects each
-            year are the exception, not the business.
+            From business tools and agriculture to fitness, hospitality and
+            Nepali games — we build useful software and keep improving it.
+            We also bring that experience to selected client projects.
           </p>
         </div>
       </div>

@@ -80,8 +80,8 @@ export const steps = [
 ];
 
 export const stats = [
-  { n: "3", label: "products in market" },
-  { n: "4+", label: "client launches" },
+  { n: String(products.length), label: "products to explore" },
+  { n: String(work.length) + "+", label: "client launches" },
   { n: "100%", label: "built & run remotely" },
 ];
 
