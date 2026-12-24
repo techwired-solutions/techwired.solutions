@@ -1,8 +1,3 @@
-        <aside className="mb-8 rounded-xl border border-teal/20 bg-teal/5 p-6">
-          <h3 className="text-lg font-semibold text-ink">Preparing a photo for a job or exam application in Nepal?</h3>
-          <p className="mt-2 text-sm text-muted">Check your portal’s requirements, then resize the photo, convert it to JPG, or compress it to the upload limit with ToolPot.</p>
-          <a href="https://tools.techwiredsolutions.com.np/application-photo-guide/?utm_source=techwiredsolutions&amp;utm_medium=referral&amp;utm_campaign=nepal_application_photos" className="link-sweep mt-3 inline-block text-sm font-semibold">Open the free application photo guide ↗</a>
-        </aside>
 import Image from "next/image";
 import { products, work } from "@/lib/site";
 
@@ -17,6 +12,11 @@ export function ProductCatalog() {
           </div>
           <p className="max-w-[38ch] text-sm text-muted">Six products across business, community and play. Open an app, try a demo, or find something that makes your day a little easier.</p>
         </div>
+        <aside className="mb-8 rounded-xl border border-teal/20 bg-teal/5 p-6">
+          <h3 className="text-lg font-semibold text-ink">Preparing a photo for a job or exam application in Nepal?</h3>
+          <p className="mt-2 text-sm text-muted">Check your portal’s requirements, then resize the photo, convert it to JPG, or compress it to the upload limit with ToolPot.</p>
+          <a href="https://tools.techwiredsolutions.com.np/application-photo-guide/?utm_source=techwiredsolutions&amp;utm_medium=referral&amp;utm_campaign=nepal_application_photos" className="link-sweep mt-3 inline-block text-sm font-semibold">Open the free application photo guide ↗</a>
+        </aside>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {products.map((p, i) => (
             <article key={p.name} className="product-card glass-strong flex flex-col overflow-hidden rounded-2xl">
