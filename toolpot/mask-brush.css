@@ -1,0 +1,31 @@
+#brush-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+#brush-preview[data-mode="pan"] { cursor: grab; }
+#brush-preview.is-panning { cursor: grabbing; }
+#brush-controls { margin-top: 14px; }
+.brush-group { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+.brush-group legend { font-weight: 700; margin-bottom: 6px; }
+.brush-group label { margin-top: 8px; }
+.brush-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
+.brush-buttons button {
+  padding: 6px 10px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: #fff;
+  cursor: pointer;
+}
+.brush-buttons button[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
+.brush-buttons button:disabled { opacity: .55; cursor: default; }
+#download[aria-disabled="true"] { opacity: .55; }
+#brush-preview[data-mode="background"] { cursor: grab; } #brush-preview.is-panning { cursor: grabbing; }
+#brush-preview[data-mode="subject"] { cursor: grab; } #brush-preview.is-panning { cursor: grabbing; }

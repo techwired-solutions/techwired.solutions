@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image and PDF Converter | ToolPot</title>
+<meta name="description" content="Convert images and PDFs in your browser. Combine photos into a PDF or export PDF pages to JPG, PNG, or WebP.">
+<link rel="canonical" href="https://tools.techwiredsolutions.com.np/image-converter/">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/batch-tools.css?v=unified-1">
+<script type="module" src="/batch-convert.js?v=downloads-1"></script>
+<link rel="stylesheet" href="/navigation.css?v=compact-1"><link rel="stylesheet" href="/workspaces.css?v=converter-long-pdf"><script type="module" src="/workspace-frame.js"></script></head>
+<body>
+<header><a class="brand" href="/">Tool<span>Pot</span></a><nav class="site-nav" aria-label="ToolPot navigation"><a href="/">Compressor</a><a href="/image-converter/" aria-current="page">Converter</a><a href="/image-resizer/">Resizer</a><a href="/image-dimensions/">Dimensions</a><a href="/image-enhancer/">Enhancer</a><a href="/background-remover/">Background remover</a><a href="/about/">About</a></nav></header>
+<main>
+<section class="intro"><h1>Image and PDF converter<span>.</span></h1><p>Combine images into a PDF, export PDF pages as images, or convert images between formats.</p></section>
+<form id="batch" class="convert-workspace converter-frame balanced-converter"><section class="convert-input" aria-labelledby="source-heading"><h2 id="source-heading">Source files</h2><div id="batch-drop" class="batch-drop drop">
+<label class="batch-picker"><strong>Drop images, RAW files or PDFs</strong><span>or choose files</span><input name="files" type="file" accept="image/*,.pdf,.cr2,.cr3,.nef,.arw,.dng,.raf,.orf,.rw2" multiple aria-label="Choose images or PDFs"></label><ul id="files" class="batch-files" aria-label="Selected files"></ul></div>
+<p class="hint">Up to 30 files and 60 MB per batch.</p></section><section class="controls convert-settings" aria-labelledby="convert-settings-heading"><h2 id="convert-settings-heading">Conversion settings</h2>
+
+<label>Output format<select name="format"><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPG</option><option value="webp">WebP</option></select></label>
+<details class="advanced"><summary>Limit image dimensions</summary><p class="hint">Applies to image uploads.</p><div class="pair"><label>Max width (px)<input name="maxWidth" type="number" min="1" max="3200"></label><label>Max height (px)<input name="maxHeight" type="number" min="1" max="3200"></label></div></details><button type="submit" class="primary">Convert files</button>
+<p id="status" role="status"></p></section><section class="convert-output" aria-labelledby="result-heading"><div class="converter-result-heading"><h2 id="result-heading">Result</h2><button id="download-all" class="primary" type="button" hidden>Download all as ZIP</button></div><p class="hint" id="zip-status" role="status"></p>
+<div id="converter-pdf-progress" hidden><progress id="converter-pdf-meter" aria-label="PDF pages converted" aria-describedby="converter-pdf-text"></progress><p id="converter-pdf-text" class="hint"></p></div><div id="result" class="batch-results" aria-busy="false"></div></section>
+</form>
+<section class="guide"><h2>Supported conversions</h2><p>Images can become JPG, PNG, WebP or a combined PDF. A batch containing PDFs can export to JPG, PNG or WebP. Camera RAW decoding is available for supported camera files, including CR2, CR3, NEF, ARW and DNG. The browser exports rendered images. It cannot create original camera sensor data from an ordinary image.</p><p>PDF conversion has no page-count cap. Very large batches may reach the browser memory safeguard. Completed files remain available to download.</p><p>For a smaller file, use the <a href="/">image and PDF compressor</a>.</p></section>
+</main>
+<footer><a href="/privacy.html">Privacy</a><button id="analytics" type="button">Enable analytics</button></footer>
+</body>
+</html>
