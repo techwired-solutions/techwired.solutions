@@ -42,3 +42,6 @@
 .stage[aria-busy=true]:has(+ a + .upload-batch:not([hidden]))::before { background:linear-gradient(110deg,#242644 27%,#5e6098 50%,#242644 73%); background-size:240% 100%; animation:batch-wait 1.25s ease-in-out infinite; }
 @media(prefers-reduced-motion:reduce){.stage[aria-busy=true]:has(+ a + .upload-batch:not([hidden]))::before{animation:none}}
 body:has(.upload-batch:not([hidden])) #analytics-choice { position:static; margin:16px auto; }
+.batch-archives { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.batch-archives .primary { margin-top:0; }
+.batch-archives .hint { flex-basis:100%; margin:.2rem 0; }

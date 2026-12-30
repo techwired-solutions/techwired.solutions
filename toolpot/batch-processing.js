@@ -1,4 +1,4 @@
-import { createZip } from './converter-zip.js';
+import { createZip, planZipDownloads } from './converter-zip.js?v=split-1';
 
 export function mountBatch({ input, submit, status, output, onChange, process, name }) {
   const panel = document.createElement('section');
@@ -14,6 +14,8 @@ export function mountBatch({ input, submit, status, output, onChange, process, n
   const prompt = drop.querySelector('#prompt, #before-empty');
   const feedback = output.querySelector('span');
   let archiveUrl;
+  let resetArchiveControl;
+  let preparing = false;
   let revision = 0;
   let items = [];
   let busy = false;
@@ -22,6 +24,7 @@ export function mountBatch({ input, submit, status, output, onChange, process, n
     revision++;
     if (archiveUrl) URL.revokeObjectURL(archiveUrl);
     archiveUrl = undefined;
+    resetArchiveControl = undefined;
   }
 
   function renderSources() {
@@ -57,7 +60,7 @@ export function mountBatch({ input, submit, status, output, onChange, process, n
     for (const item of items) {
       const row = document.createElement('div');
       const label = document.createElement('span');
-      label.textContent = item.file.name + (item.message ? ' Â· ' + item.message : '');
+      label.textContent = item.file.name + (item.message ? ' · ' + item.message : '');
       row.append(label);
       if (item.result) {
         const link = document.createElement('a');
@@ -70,7 +73,7 @@ export function mountBatch({ input, submit, status, output, onChange, process, n
       }
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.textContent = 'Ã—';
+      remove.textContent = '×';
       remove.setAttribute('aria-label', 'Remove ' + item.file.name);
       remove.disabled = busy;
       remove.onclick = () => {
@@ -86,42 +89,65 @@ export function mountBatch({ input, submit, status, output, onChange, process, n
       panel.append(row);
     }
     const results = items.flatMap(item => item.result ? [item.result] : []);
-    if (results.length > 1) {
+    if (busy || results.length < 2) return;
+    const { parts, excluded } = planZipDownloads(results);
+    const controls = document.createElement('section');
+    controls.className = 'batch-archives';
+    if (parts.length > 1 || excluded) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      const split = parts.length > 1 ? 'Batch split into ' + parts.length + ' ZIPs. Download each part.' : '';
+      const skipped = excluded ? excluded + ' oversized files must be downloaded individually below.' : '';
+      hint.textContent = [split, skipped].filter(Boolean).join(' ');
+      controls.append(hint);
+    }
+    for (const [index, part] of parts.entries()) {
+      const partNumber = parts.length > 1 ? 'Part ' + (index + 1) + ' of ' + parts.length : '';
+      const label = partNumber ? 'Download ZIP · ' + partNumber : excluded ? 'Download ZIP' : 'Download All (ZIP)';
       const link = document.createElement('a');
       link.className = 'primary';
-      link.download = name + '.zip';
-      link.dataset.toolpotDownload = results[0].tool;
+      link.download = name + (partNumber ? '-part-' + (index + 1) : '') + '.zip';
+      link.dataset.toolpotDownload = part[0].tool;
       link.dataset.outputFormat = 'zip';
-      link.textContent = 'Save ZIP';
-      link.hidden = !archiveUrl;
-      if (archiveUrl) link.href = archiveUrl;
+      link.textContent = partNumber ? 'Save ZIP · ' + partNumber : 'Save ZIP';
+      link.hidden = true;
       const zip = document.createElement('button');
       zip.type = 'button';
-      zip.textContent = 'Download All (ZIP)';
+      zip.textContent = label;
       zip.className = 'primary';
-      zip.hidden = !!archiveUrl;
-      zip.disabled = busy;
       zip.onclick = async () => {
+        if (preparing) return;
+        preparing = zip.disabled = true;
         const current = revision;
-        zip.disabled = true;
-        zip.textContent = 'Preparing ZIPâ€¦';
+        const previousUrl = archiveUrl;
+        resetArchiveControl?.();
+        resetArchiveControl = undefined;
+        archiveUrl = undefined;
+        if (previousUrl) setTimeout(() => URL.revokeObjectURL(previousUrl), 60000);
+        zip.textContent = 'Preparing ZIP…';
         try {
-          const blob = await createZip(results);
+          const blob = await createZip(part);
           if (current !== revision || !link.isConnected) return;
           archiveUrl = URL.createObjectURL(blob);
           link.href = archiveUrl;
           link.hidden = false;
           zip.hidden = true;
+          resetArchiveControl = () => {
+            link.hidden = true;
+            link.removeAttribute('href');
+            zip.hidden = false;
+          };
           link.click();
         } catch (error) {
           if (current === revision) status.textContent = error.message;
         } finally {
-          zip.disabled = false;
-          zip.textContent = 'Download All (ZIP)';
+          preparing = zip.disabled = false;
+          zip.textContent = label;
         }
       };
-      panel.append(zip, link);
+      controls.append(zip, link);
     }
+    panel.prepend(controls);
   }
 
   return {
@@ -149,13 +175,13 @@ export function mountBatch({ input, submit, status, output, onChange, process, n
       try {
         for (const [index, item] of items.entries()) {
           const progress = 'File ' + (index + 1) + ' of ' + items.length;
-          feedback.textContent = 'Processing ' + (index + 1) + ' of ' + items.length + 'â€¦';
-          status.textContent = progress + ' Â· ' + item.file.name;
-          item.message = 'Processingâ€¦';
+          feedback.textContent = 'Processing ' + (index + 1) + ' of ' + items.length + '…';
+          status.textContent = progress + ' · ' + item.file.name;
+          item.message = 'Processing…';
           render();
           try {
             item.result = await process(item.file, message => {
-              status.textContent = progress + ' Â· ' + message;
+              status.textContent = progress + ' · ' + message;
             });
             item.url = URL.createObjectURL(item.result.blob);
             item.message = 'Ready';

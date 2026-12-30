@@ -1,5 +1,25 @@
 import { Zip, ZipPassThrough } from './vendor/fflate-0.8.2.mjs';
 
+const ZIP_LIMIT = 256 * 1024 * 1024;
+
+export function planZipDownloads(entries) {
+  const eligible = entries.filter(({ blob }) => blob.size <= ZIP_LIMIT);
+  const parts = [];
+  let part = [];
+  let bytes = 0;
+  for (const entry of eligible) {
+    if (bytes + entry.blob.size > ZIP_LIMIT) {
+      parts.push(part);
+      part = [];
+      bytes = 0;
+    }
+    part.push(entry);
+    bytes += entry.blob.size;
+  }
+  if (part.length) parts.push(part);
+  return { parts, excluded: entries.length - eligible.length };
+}
+
 function archiveName(name, used) {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[. ]+/, '') || 'converted';
   const dot = safe.lastIndexOf('.');
@@ -14,7 +34,7 @@ function archiveName(name, used) {
 
 export async function createZip(entries) {
   const bytes = entries.reduce((sum, { blob }) => sum + blob.size, 0);
-  if (bytes > 256 * 1024 * 1024) {
+  if (bytes > ZIP_LIMIT) {
     throw new Error('This batch is too large for one ZIP in the browser. Download the files individually or convert a smaller batch.');
   }
 
