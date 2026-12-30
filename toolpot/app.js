@@ -1,3 +1,4 @@
+import { mountBatch } from './batch-processing.js?v=1';
 import { trackCompression } from './analytics.js?v=downloads-1';
 import { compress } from './compress.js';
 import { toPixels } from './units.js';
@@ -29,13 +30,13 @@ let pdfController;
 cancelPdf.addEventListener('click', () => {
   pdfController?.abort();
   cancelPdf.disabled = true;
-  progressText.textContent = 'Cancelling…';
+  progressText.textContent = 'Cancellingâ€¦';
 });
 
 function updatePdfProgress(done, total, saving) {
   progressBar.max = total;
   progressBar.value = done;
-  progressText.textContent = saving ? 'Saving ' + total + ' pages…' : 'Compressed ' + done + ' of ' + total + ' pages';
+  progressText.textContent = saving ? 'Saving ' + total + ' pagesâ€¦' : 'Compressed ' + done + ' of ' + total + ' pages';
 }
 
 function setMode(pdf) {
@@ -112,9 +113,9 @@ async function select(file) {
     if (!file) return;
     if (isPdf(file)) {
       if (file.size > 60e6) throw new Error('Choose a PDF no larger than 60 MB.');
-      status.textContent = 'Preparing first-page preview…';
+      status.textContent = 'Preparing first-page previewâ€¦';
       originalUrl = URL.createObjectURL(await previewPdf(file));
-      info.textContent = file.name + ' · ' + file.size.toLocaleString() + ' bytes · first page';
+      info.textContent = file.name + ' Â· ' + file.size.toLocaleString() + ' bytes Â· first page';
       selected = file;
       setMode(true);
       status.textContent = '';
@@ -123,7 +124,7 @@ async function select(file) {
     const bitmap = await createImageBitmap(file).catch(() => {
       throw new Error('Your browser could not open this image. Try JPEG, PNG or WebP.');
     });
-    info.textContent = `${file.name} · ${bitmap.width} × ${bitmap.height} px · ${file.size.toLocaleString()} bytes`;
+    info.textContent = `${file.name} Â· ${bitmap.width} Ã— ${bitmap.height} px Â· ${file.size.toLocaleString()} bytes`;
     bitmap.close();
     selected = file;
     originalUrl = URL.createObjectURL(file);
@@ -140,9 +141,81 @@ async function select(file) {
   }
 }
 
+async function compressImage(file, widthLimit, heightLimit, limit) {
+  if (file.size > 30e6) throw new Error('Choose an image no larger than 30 MB.');
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error('Your browser could not open this image. Try JPEG, PNG or WebP.');
+  });
+  const canvas = document.createElement('canvas');
+  try {
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('Image processing is unavailable in this browser.');
+    let drawn = false;
+    return await compress(bitmap.width, bitmap.height, widthLimit ?? 4096, heightLimit ?? 4096, limit, (width, height, quality) => {
+      if (!drawn || canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(bitmap, 0, 0, width, height);
+        drawn = true;
+      }
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob?.type === 'image/jpeg') resolve(blob);
+          else reject(new Error('JPEG encoding is unavailable in this browser.'));
+        }, 'image/jpeg', quality);
+      });
+    });
+  } finally {
+    bitmap.close();
+    canvas.width = canvas.height = 0;
+  }
+}
+
+let options;
+const batch = mountBatch({
+  input: photo, submit: button, status, output, name: 'toolpot-compressed',
+  onChange(files) {
+    const images = files.some(file => !isPdf(file));
+    const pdfs = files.some(isPdf);
+    imageSettings.hidden = imageSettings.disabled = files.length > 0 && !images;
+    pdfSettings.hidden = pdfSettings.disabled = !pdfs;
+    button.textContent = files.length ? 'Compress ' + files.length + ' files' : 'Compress image';
+    button.disabled = !files.length;
+    info.textContent = files.length ? files.length + ' files queued' : '';
+    empty.textContent = files.length ? 'Batch downloads appear below' : 'Your compressed preview appears here';
+    status.textContent = '';
+  },
+  async process(file, report) {
+    const stem = file.name.replace(/\.[^.]+$/, '');
+    if (isPdf(file)) {
+      if (file.size > 60e6) throw new Error('Choose a PDF no larger than 60 MB.');
+      const { blob } = await compressPdf(file, options.strength, {
+        signal: new AbortController().signal,
+        onProgress: (done, total, saving) => report(saving ? 'Saving PDF…' : done + ' of ' + total + ' pages')
+      });
+      return { blob, name: stem + '-compressed.pdf', tool: 'pdf_compressor', format: 'pdf' };
+    }
+    const { blob } = await compressImage(file, options.width, options.height, options.limit);
+    trackCompression();
+    return { blob, name: stem + '-compressed.jpg', tool: 'image_compressor', format: 'jpeg' };
+  }
+});
+
+function acceptFiles(files) {
+  if (busy || photo.disabled || !files.length) return;
+  if (batch.active) batch.add(files);
+  else if (files.length > 1 || selected) {
+    const existing = selected;
+    select();
+    batch.add(existing ? [existing, ...files] : files);
+  } else select(files[0]);
+}
+
 clearFile.addEventListener('click', () => select());
 photo.addEventListener('change', () => {
-  select(photo.files[0]);
+  acceptFiles(photo.files);
   photo.value = '';
 });
 drop.addEventListener('dragover', (event) => {
@@ -153,7 +226,7 @@ drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
 drop.addEventListener('drop', (event) => {
   event.preventDefault();
   drop.classList.remove('is-over');
-  select(event.dataTransfer.files[0]);
+  acceptFiles(event.dataTransfer.files);
 });
 
 function dimension(input) {
@@ -168,19 +241,25 @@ function updateDimensions() {
   const width = dimension(fields.width);
   const height = dimension(fields.height);
   document.querySelector('#dimensions').textContent = physical && (width || height)
-    ? `Pixel limits: ${width || 'Any'} × ${height || 'Any'} px`
+    ? `Pixel limits: ${width || 'Any'} Ã— ${height || 'Any'} px`
     : '';
 }
 form.addEventListener('input', updateDimensions);
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (busy || !selected) return;
-  const pdf = isPdf(selected);
+  if (busy || photo.disabled || (!selected && !batch.active)) return;
+  const pdf = batch.active ? imageSettings.disabled : isPdf(selected);
   const widthLimit = pdf ? undefined : dimension(fields.width);
   const heightLimit = pdf ? undefined : dimension(fields.height);
   if ([widthLimit, heightLimit].some((limit) => limit !== undefined && (limit < 1 || limit > 8192))) {
     status.textContent = 'Enter dimensions that convert to between 1 and 8,192 pixels.';
+    return;
+  }
+
+  if (batch.active) {
+    options = { width: widthLimit, height: heightLimit, limit: byteLimit(), strength: fields.pdfStrength.value };
+    await batch.run();
     return;
   }
 
@@ -190,14 +269,13 @@ form.addEventListener('submit', async (event) => {
   photo.disabled = true;
   output.setAttribute('aria-busy', 'true');
   clearFile.disabled = true;
-  empty.textContent = status.textContent = pdf ? 'Compressing PDF…' : 'Compressing image…';
-  let bitmap;
+  empty.textContent = status.textContent = pdf ? 'Compressing PDFâ€¦' : 'Compressing imageâ€¦';
   try {
     if (pdf) {
       pdfController = new AbortController();
       progressBar.removeAttribute('value');
       progressBar.removeAttribute('max');
-      progressText.textContent = 'Preparing PDF…';
+      progressText.textContent = 'Preparing PDFâ€¦';
       progressBox.hidden = false;
       cancelPdf.disabled = false;
       const { blob, preview: firstPage, totalPages } = await compressPdf(selected, fields.pdfStrength.value, {
@@ -215,30 +293,10 @@ form.addEventListener('submit', async (event) => {
       download.textContent = 'Download PDF';
       download.hidden = false;
       const smaller = Math.round((1 - blob.size / selected.size) * 100);
-      status.textContent = blob.size.toLocaleString() + ' bytes · ' + smaller + '% smaller · ' + totalPages + ' pages · first-page preview';
+      status.textContent = blob.size.toLocaleString() + ' bytes Â· ' + smaller + '% smaller Â· ' + totalPages + ' pages Â· first-page preview';
       return;
     }
-    bitmap = await createImageBitmap(selected);
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw new Error('Image processing is unavailable in this browser.');
-    let drawn = false;
-    const result = await compress(bitmap.width, bitmap.height, widthLimit ?? 4096, heightLimit ?? 4096, byteLimit(), (width, height, quality) => {
-      if (!drawn || canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, width, height);
-        context.drawImage(bitmap, 0, 0, width, height);
-        drawn = true;
-      }
-      return new Promise((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob?.type === 'image/jpeg') resolve(blob);
-          else reject(new Error('JPEG encoding is unavailable in this browser.'));
-        }, 'image/jpeg', quality);
-      });
-    });
+    const result = await compressImage(selected, widthLimit, heightLimit, byteLimit());
     resultUrl = URL.createObjectURL(result.blob);
     preview.src = resultUrl;
     preview.hidden = false;
@@ -249,13 +307,12 @@ form.addEventListener('submit', async (event) => {
     download.download = 'compressed.jpg';
     download.textContent = 'Download JPEG';
     download.hidden = false;
-    status.textContent = `${result.width} × ${result.height} px · ${result.blob.size.toLocaleString()} bytes`;
+    status.textContent = `${result.width} Ã— ${result.height} px Â· ${result.blob.size.toLocaleString()} bytes`;
     trackCompression();
   } catch (error) {
     clearResult();
     status.textContent = pdfController?.signal.aborted ? 'PDF compression cancelled.' : error.message;
   } finally {
-    bitmap?.close();
     progressBox.hidden = true;
     pdfController = undefined;
     output.setAttribute('aria-busy', 'false');

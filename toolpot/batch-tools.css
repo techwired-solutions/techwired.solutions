@@ -31,3 +31,8 @@
 #pdf-progress-text{margin:3px 0 9px}
 .secondary-action{background:transparent;color:#f5f5fc;border:1px solid #686d86;border-radius:7px;padding:6px 9px;cursor:pointer}
 .secondary-action:disabled{opacity:.55;cursor:default}
+.upload-batch { display: grid; gap: .5rem; margin-top: .75rem; max-height: 17rem; overflow: auto; }
+.upload-batch[hidden] { display: none; }
+.upload-batch > div { display: flex; align-items: center; gap: .6rem; padding: .25rem; }
+.upload-batch > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.upload-batch button { cursor: pointer; }

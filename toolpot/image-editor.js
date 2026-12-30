@@ -1,3 +1,4 @@
+import { mountBatch } from './batch-processing.js?v=1';
 import './analytics.js?v=downloads-1';
 
 const form = document.querySelector('#editor');
@@ -66,6 +67,7 @@ async function saveCutout() {
 async function selectFile(file) {
   if (fileInput.disabled) return;
   const current = ++selection;
+  selectedFile = undefined;
   clearBrush();
   const submit = form.querySelector('[type=submit]');
   submit.disabled = true;
@@ -86,6 +88,7 @@ async function selectFile(file) {
     const decoded = await createImageBitmap(file);
     if (current !== selection) { decoded.close(); return; }
     image = decoded;
+    selectedFile = file;
     inputURL = URL.createObjectURL(file);
     before.src = inputURL;
     before.hidden = clear.hidden = false;
@@ -98,8 +101,71 @@ async function selectFile(file) {
   }
 }
 
+function scaleImage(image, target) {
+  const longestEdge = Math.max(image.width, image.height);
+  const factor = target / longestEdge;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * factor));
+  canvas.height = Math.max(1, Math.round(image.height * factor));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Image processing is unavailable in this browser.');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return { canvas, ctx };
+}
+
+async function enhanceImage(image) {
+  const { canvas, ctx } = scaleImage(image, 3840);
+  try {
+    await sharpenImage(ctx, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Could not generate the image.');
+    return { blob, width: canvas.width, height: canvas.height };
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
+let selectedFile;
+const submit = form.querySelector('[type=submit]');
+const batch = !isRemoval && mountBatch({
+  input: fileInput, submit, status, output, name: 'toolpot-enhanced',
+  onChange(files) {
+    submit.textContent = files.length ? 'Enhance ' + files.length + ' images' : 'Enhance to 4K';
+    submit.disabled = !files.length;
+    fileName.textContent = files.length ? files.length + ' images queued' : '';
+    afterEmpty.textContent = files.length ? 'Batch downloads appear below' : 'Your result will appear here';
+    status.textContent = '';
+  },
+  async process(file) {
+    if (file.size > 30e6) throw new Error('Choose an image under 30 MB.');
+    const bitmap = await createImageBitmap(file).catch(() => {
+      throw new Error('This browser could not read that image.');
+    });
+    try {
+      const { blob } = await enhanceImage(bitmap);
+      return {
+        blob, name: file.name.replace(/\.[^.]+$/, '') + '-enhanced-4k.png',
+        tool: 'image_enhancer', format: 'png'
+      };
+    } finally {
+      bitmap.close();
+    }
+  }
+});
+
+function acceptFiles(files) {
+  if (fileInput.disabled || !files.length) return;
+  if (batch?.active) batch.add(files);
+  else if (!isRemoval && (files.length > 1 || selectedFile)) {
+    const existing = selectedFile;
+    selectFile();
+    batch.add(existing ? [existing, ...files] : files);
+  } else selectFile(files[0]);
+}
+
 fileInput.addEventListener('change', () => {
-  selectFile(fileInput.files[0]);
+  acceptFiles(fileInput.files);
   fileInput.value = '';
 });
 clear.addEventListener('click', () => selectFile());
@@ -111,7 +177,7 @@ drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
 drop.addEventListener('drop', event => {
   event.preventDefault();
   drop.classList.remove('is-over');
-  selectFile(event.dataTransfer.files[0]);
+  acceptFiles(event.dataTransfer.files);
 });
 
 function solidColorMask(image, width, height, tolerance) {
@@ -204,7 +270,12 @@ async function sharpenImage(ctx, width, height) {
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!image || fileInput.disabled) return;
+  if (fileInput.disabled) return;
+  if (batch?.active) {
+    await batch.run();
+    return;
+  }
+  if (!image) return;
   const submit = form.querySelector('[type=submit]');
   submit.disabled = fileInput.disabled = clear.disabled = true;
   if (removalMode) removalMode.disabled = tolerance.disabled = true;
@@ -215,15 +286,8 @@ form.addEventListener('submit', async event => {
   afterEmpty.textContent = isRemoval ? 'Processing image…' : 'Scaling and sharpening to 4K…';
   try {
     const longestEdge = Math.max(image.width, image.height);
-    const factor = (isRemoval ? Math.min(2800, longestEdge) : 3840) / longestEdge;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.width * factor));
-    canvas.height = Math.max(1, Math.round(image.height * factor));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) throw new Error('Image processing is unavailable in this browser.');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     if (isRemoval) {
+      const { canvas } = scaleImage(image, Math.min(2800, longestEdge));
       let mask;
       if (removalMode?.value === 'auto') {
         afterEmpty.textContent = 'Preparing automatic detection…';
@@ -249,17 +313,14 @@ form.addEventListener('submit', async event => {
       await saveCutout();
       return;
     }
-    await sharpenImage(ctx, canvas.width, canvas.height);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('Could not generate the image.');
+    const { blob, width, height } = await enhanceImage(image);
     if (outputURL) URL.revokeObjectURL(outputURL);
     outputURL = URL.createObjectURL(blob);
     after.src = download.href = outputURL;
     download.download = 'enhanced-4k.png';
     after.hidden = download.hidden = false;
     afterEmpty.hidden = true;
-    status.textContent = canvas.width + ' × ' + canvas.height + ' px · PNG ready to download.';
-    canvas.width = canvas.height = 0;
+    status.textContent = width + ' × ' + height + ' px · PNG ready to download.';
   } catch (error) {
     status.textContent = error.message;
     afterEmpty.textContent = 'Your result will appear here';
