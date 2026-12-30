@@ -1,4 +1,4 @@
-import { mountBatch } from './batch-processing.js?v=1';
+import { mountBatch } from './batch-processing.js?v=2';
 import { trackCompression } from './analytics.js?v=downloads-1';
 import { compress } from './compress.js';
 import { toPixels } from './units.js';

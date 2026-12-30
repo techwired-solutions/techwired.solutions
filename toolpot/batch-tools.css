@@ -36,3 +36,9 @@
 .upload-batch > div { display: flex; align-items: center; gap: .6rem; padding: .25rem; }
 .upload-batch > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .upload-batch button { cursor: pointer; }
+.drop .batch-thumbnails { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; width:min(100%,320px); max-height:100%; overflow:hidden; }
+.drop .batch-thumb { display:grid; place-items:center; position:relative; aspect-ratio:1.45; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:var(--panel); font-size:.82rem; }
+.stage .batch-thumb img { position:absolute; padding:2px; }
+.stage[aria-busy=true]:has(+ a + .upload-batch:not([hidden]))::before { background:linear-gradient(110deg,#242644 27%,#5e6098 50%,#242644 73%); background-size:240% 100%; animation:batch-wait 1.25s ease-in-out infinite; }
+@media(prefers-reduced-motion:reduce){.stage[aria-busy=true]:has(+ a + .upload-batch:not([hidden]))::before{animation:none}}
+body:has(.upload-batch:not([hidden])) #analytics-choice { position:static; margin:16px auto; }

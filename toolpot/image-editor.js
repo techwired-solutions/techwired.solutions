@@ -1,4 +1,4 @@
-import { mountBatch } from './batch-processing.js?v=1';
+import { mountBatch } from './batch-processing.js?v=2';
 import './analytics.js?v=downloads-1';
 
 const form = document.querySelector('#editor');
